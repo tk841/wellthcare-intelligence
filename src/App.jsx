@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import OpenAI from 'openai'
+import Anthropic from '@anthropic-ai/sdk'
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL || '',
   import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 )
-const openai = new OpenAI({
-  apiKey: import.meta.env.VITE_OPENAI_API_KEY || '',
+const anthropic = new Anthropic({
+  apiKey: import.meta.env.VITE_ANTHROPIC_API_KEY || '',
   dangerouslyAllowBrowser: true
 })
 
@@ -256,11 +256,11 @@ function OrgChartTab({agents}) {
 // ── AI Advisor Tab (UPGRADED) ──
 function AIAdvisorTab({ agents, subtreeData }) {
   const [msgs, setMsgs] = useState([
-    { role: 'assistant', content: `👋 I'm your WellthCare Intelligence AI — powered by GPT-4o with full access to your ${agents.length} agent database.\n\nI can answer specific questions like:\n• "How many agents does Brett Moore have under him?"\n• "Who are my top 10 producers by team size?"\n• "Who is closest to reaching Managing Director?"\n• "What is my override income potential from my MDs?"\n\nAsk me anything!` }
+    { role: 'assistant', content: `👋 I'm your WellthCare Intelligence AI — powered by Claude with full access to your ${agents.length} agent database.\n\nI can answer specific questions like:\n• "How many agents does Brett Moore have under him?"\n• "Who are my top 10 producers by team size?"\n• "Who is closest to reaching Managing Director?"\n• "What is my override income potential from my MDs?"\n\nAsk me anything!` }
   ])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [model, setModel] = useState('gpt-4o')
+  const [model, setModel] = useState('claude-opus-4-8')
   const chatRef = useRef(null)
 
   useEffect(() => { if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight }, [msgs])
@@ -296,10 +296,10 @@ function AIAdvisorTab({ agents, subtreeData }) {
 
       const systemContext = buildAIContext(agents, subtreeData) + extraContext
 
-      const res = await openai.chat.completions.create({
+      const res = await anthropic.messages.create({
         model,
+        system: systemContext,
         messages: [
-          { role: 'system', content: systemContext },
           ...msgs.filter(m => m.role !== 'assistant' || msgs.indexOf(m) > 0).slice(-10),
           userMsg
         ],
@@ -307,9 +307,9 @@ function AIAdvisorTab({ agents, subtreeData }) {
         temperature: 0.3
       })
 
-      setMsgs(prev => [...prev, { role: 'assistant', content: res.choices[0].message.content }])
+      setMsgs(prev => [...prev, { role: 'assistant', content: res.content[0].text }])
     } catch(e) {
-      setMsgs(prev => [...prev, { role: 'assistant', content: '❌ Error: ' + e.message + '\n\nMake sure your OpenAI API key has access to ' + model + '.' }])
+      setMsgs(prev => [...prev, { role: 'assistant', content: '❌ Error: ' + e.message + '\n\nMake sure your Anthropic API key is valid and has access to ' + model + '.' }])
     }
     setLoading(false)
   }
@@ -340,9 +340,9 @@ function AIAdvisorTab({ agents, subtreeData }) {
             <span style={{fontSize:11,color:'#6b7280'}}>Model:</span>
             <select value={model} onChange={e=>setModel(e.target.value)}
               style={{fontSize:11,padding:'3px 6px',borderRadius:6,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontWeight:600}}>
-              <option value="gpt-4o">GPT-4o (Best)</option>
-              <option value="gpt-4o-mini">GPT-4o Mini (Fast)</option>
-              <option value="gpt-4-turbo">GPT-4 Turbo</option>
+              <option value="claude-opus-4-8">Claude Opus 4.8 (Best)</option>
+              <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (Balanced)</option>
+              <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (Fast)</option>
             </select>
           </div>
         </div>
@@ -464,7 +464,7 @@ export default function App() {
         <div style={{background:'#4f46e5',borderRadius:8,width:34,height:34,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,fontSize:16,flexShrink:0}}>W</div>
         <div>
           <div style={{fontWeight:700,fontSize:15}}>WellthCare Intelligence</div>
-          <div style={{fontSize:11,color:'#94a3b8'}}>{loading?'Loading...':totalAgents+' agents · Powered by GPT-4o'}</div>
+          <div style={{fontSize:11,color:'#94a3b8'}}>{loading?'Loading...':totalAgents+' agents · Powered by Claude'}</div>
         </div>
         <div style={{flex:1}}/>
         {tabs.map(t=>(
